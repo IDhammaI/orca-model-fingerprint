@@ -1,0 +1,26 @@
+{
+  "manifestVersion": 2,
+  "id": "model-fingerprint",
+  "name": "模型指纹",
+  "version": "0.2.0",
+  "license": "MIT",
+  "description": "通过 CC Switch 当前的 Codex 线路发送数字探针，在后台检测实际回答的模型是否与请求的模型相符。",
+  "engines": { "orca": ">=1.4.308" },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [{
+      "id": "model-fingerprint",
+      "title": "模型指纹",
+      "icon": { "path": "M12 3a7 7 0 0 0-7 7v3M19 13v-3a7 7 0 0 0-11-5.7M9 21c1.5-2.3 2-5 2-8a1 1 0 0 1 2 0c0 2.5-.3 4.8-1 7M15.5 20.5c.6-1.8 1-4 1-7.5a4.5 4.5 0 0 0-9 0v1.5M5 17c.6-1 1-2.3 1-4" },
+      "entry": "src/panel.tsx",
+      "ui": "components"
+    }],
+    "statusBarItems": [{ "id": "fp", "icon": "gauge", "text": "指纹", "tone": "neutral", "tooltip": "模型指纹：尚未检测" }]
+  },
+  "capabilities": [
+    { "kind": "storage:own" },
+    { "kind": "notifications:show" }
+  ]
+}
