@@ -30,6 +30,8 @@ export default defineCheck({
   offline: { requests: answer(base({ route: { ...route, status: 'offline', message: 'CC Switch 本地代理没有响应（127.0.0.1:15721）。', checks: [...route.checks.slice(0, 2), { label: '本地代理', ok: false, detail: '127.0.0.1:15721 没有响应' }] } })) },
   direct: { requests: answer(base({ prefs: { model: 'gpt-6.3-astra', effort: 'medium', target: 'p2' } })) },
   history: { requests: answer(base({ records: [rec] })) },
+  records: { persisted: { plugin: { tab: 'records' } }, requests: answer(base({ records: [rec, { ...rec, id: '4', at: Date.now() - 86400e3, route: { id: 'p2', name: '线路 B' }, verdict: 'mismatch', top: 'glm-5.4', topName: 'GLM-5.4', strength: 'mid' }, { ...rec, id: '5', verdict: 'route_error', top: null, topName: null, strength: null }], baselines: { 'gpt-6.3-astra|medium|p1': '1' } })) },
+  recordsEmpty: { persisted: { plugin: { tab: 'records' } }, requests: answer(base({})) },
   mismatch: { requests: answer(base({ records: [{ ...rec, id: '2', verdict: 'mismatch', top: 'glm-5.4', topName: 'GLM-5.4', strength: 'mid', probability: 0.81, targetRank: 3,
     candidates: [{ model: 'glm-5.4', name: 'GLM-5.4', score: 1, probability: 0.81 }, { model: 'x', name: 'Kimi K3.1', score: 0.5, probability: 0.12 }, { model: 'gpt-6.3-astra', name: 'GPT-6.3 Astra', score: 0.2, probability: 0.05 }] }, rec] })) },
   routeError: { requests: answer(base({ records: [{ ...rec, id: '3', verdict: 'route_error', top: null, topName: null, strength: null, probability: null, valid: 0, candidates: [], targetRank: null,

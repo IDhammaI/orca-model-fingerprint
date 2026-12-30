@@ -1,8 +1,8 @@
 // 模型指纹面板：一张检测卡（对象、参数、主按钮），一个结论块，其余信息收进折叠。
 import {
   atom, Badge, Box, Button, Callout, CodeView, Collapsible, EmptyState, Grid, Heading, IconButton,
-  Input, KeyValue, List, ListItem, Separator, Stack, plugin, Progress, read, RelativeTime, Row, Select, set, Skeleton, Spinner, Tab, Table,
-  Tabs, Text, update, type IconName, type OrcaNode, type PanelContext, type Tone
+  Input, KeyValue, List, ListItem, Separator, Stack, plugin, Progress, read, RelativeTime, Row, Select, set, Skeleton, Spinner, Table,
+  Text, update, type IconName, type OrcaNode, type PanelContext, type Tone
 } from 'orca'
 import type { Effort, Job, RunRecord, State, Verdict } from './protocol'
 
@@ -56,8 +56,15 @@ export function setup(ctx: PanelContext): void {
   void call('route', () => plugin.request('fp.route'))
 }
 
-function Surface({ children, tint = 'card' }: { children?: OrcaNode; tint?: 'card' | 'muted' }) {
-  return <Box background={tint} border radius="md" padding="md" gap="sm" minWidth={0} shrink={false}>{children}</Box>
+/** 平铺分区，跟 Orca 自带面板一样不画边框；title 是小号灰色节标题。 */
+function Surface({ children, title, aside }: { children?: OrcaNode; title?: string; aside?: OrcaNode }) {
+  return <Box gap="sm" minWidth={0} shrink={false}>
+    {(title || aside) && <Row justify="between" align="center" gap="sm">
+      {title ? <Text size="sm" muted weight="medium">{title}</Text> : <Box />}
+      {aside}
+    </Row>}
+    {children}
+  </Box>
 }
 
 function host(url: string | null): string {
@@ -95,14 +102,11 @@ function TargetCard({ s }: { s: State }) {
     others.length ? '其他线路 ' + others.length + ' 条' : '',
     '手动模型名'
   ].filter(Boolean).join(' · ')
-  return <Surface>
-    <Row justify="between" align="center" gap="sm">
-      <Box grow minWidth={0} gap="none">
-        <Text weight="semibold" truncate>{name}</Text>
-        <Text size="sm" muted truncate>{sub}</Text>
-      </Box>
-      <Badge tone={badge[1]}>{badge[0]}</Badge>
-    </Row>
+  return <Surface title="检测对象" aside={<Badge tone={badge[1]}>{badge[0]}</Badge>}>
+    <Box gap="none" minWidth={0}>
+      <Text weight="semibold" truncate>{name}</Text>
+      <Text size="sm" muted truncate>{sub}</Text>
+    </Box>
     {!chosen && r.status !== 'ready' && <Callout tone={r.status === 'unsupported' ? 'warning' : 'danger'} icon="warning">
       <Text size="sm">{r.message}</Text>
       <Button size="sm" variant="outline" icon="refresh" disabled={disabled} onPress={refresh}>
@@ -127,7 +131,6 @@ function TargetCard({ s }: { s: State }) {
       {reason ? <Text size="sm" tone="warning">{reason}</Text>
         : <Text size="sm" muted>3 条探针并发 · 后台运行，约 1 分钟</Text>}
     </Stack>
-    <Separator />
     <Collapsible title="更多设置" description={more} defaultOpen={!chosen && r.status !== 'ready'}>
       <Box gap="sm" paddingY="sm">
         <Input label="其他模型名称" placeholder="输入后按回车，例如 gpt-6.3-sol" disabled={disabled}
@@ -145,8 +148,8 @@ function TargetCard({ s }: { s: State }) {
   </Surface>
 }
 
-function Stat({ label, value, hint, tone }: { label: string; value: OrcaNode; hint?: OrcaNode; tone?: Tone }) {
-  return <Box background="muted" radius="md" padding="sm" gap="none" minWidth={0}>
+function Stat({ label, value, hint, tone, tint = 'muted' }: { label: string; value: OrcaNode; hint?: OrcaNode; tone?: Tone; tint?: 'muted' | 'card' }) {
+  return <Box background={tint} radius="md" padding="sm" gap="none" minWidth={0}>
     <Text size="sm" muted>{label}</Text>
     <Text weight="semibold" tone={tone} truncate>{value}</Text>
     {hint && <Text size="sm" muted truncate>{hint}</Text>}
@@ -161,11 +164,8 @@ function Overview({ s }: { s: State }) {
   const last = here[0]
   const key = s.prefs.model + '|' + s.prefs.effort + '|' + (sel ?? 'unknown')
   const base = s.records.find(r => r.id === s.baselines[key])
-  return <Surface>
-    <Row justify="between" align="center">
-      <Text weight="semibold" truncate>{(s.prefs.target !== 'current' ? (s.targets ?? []).find(t => t.id === s.prefs.target)?.name : null) ?? s.route.current?.name ?? '当前线路'} 的历史</Text>
-      <Text size="sm" muted>{here.length ? '共 ' + here.length + ' 次' : '还没测过'}</Text>
-    </Row>
+  const who = (s.prefs.target !== 'current' ? (s.targets ?? []).find(t => t.id === s.prefs.target)?.name : null) ?? s.route.current?.name ?? '当前线路'
+  return <Surface title={who + ' 的历史'} aside={<Text size="sm" muted>{here.length ? '共 ' + here.length + ' 次' : '还没测过'}</Text>}>
     <Grid columns={3} gap="sm">
       <Stat label="一致率" value={scored.length ? Math.round(ok / scored.length * 100) + '%' : '—'}
         hint={scored.length ? ok + ' / ' + scored.length + ' 次' : '暂无评分'} tone={scored.length ? (ok === scored.length ? 'success' : 'danger') : undefined} />
@@ -207,11 +207,7 @@ function Running({ job }: { job: Job }) {
   const finished = job.samples.filter(x => !['queued', 'waiting', 'streaming'].includes(x.state)).length
   const done = job.kept + finished
   const partial = job.samples.reduce((n, x) => n + (x.expected ? Math.min(1, x.count / x.expected) : 0), 0)
-  return <Surface>
-    <Row justify="between" align="center" gap="sm">
-      <Text weight="semibold">检测中 · 样本 {done} / 3</Text>
-      <Text size="sm" muted>已用 <RelativeTime at={job.startedAt} format="duration" /></Text>
-    </Row>
+  return <Surface title="检测中" aside={<Text size="sm" muted>样本 {done} / 3 · 已用 <RelativeTime at={job.startedAt} format="duration" /></Text>}>
     <Text size="sm" muted truncate>{(job.route?.name ?? '未知线路') + ' · ' + job.model + ' · ' + job.effort}</Text>
     {job.kept > 0 && <Text size="sm" muted>沿用 {job.kept} 个有效样本，补发 {job.samples.length} 条</Text>}
     <Progress label="检测进度" labelHidden value={Math.round(((job.kept + partial) / 3) * 100)} />
@@ -226,7 +222,6 @@ function Running({ job }: { job: Job }) {
     </List>
     <Stack gap="xs" align="stretch">
       <Button variant="outline" tone="danger" icon="stop" disabled={read(busy) === 'cancel'} onPress={cancel}>取消检测</Button>
-      <Text size="sm" muted>可以关闭面板，完成时通知；已完成的样本会保留。</Text>
     </Stack>
   </Surface>
 }
@@ -283,7 +278,7 @@ function Result({ r, s, current }: { r: RunRecord; s: State; current: boolean })
         <Text size="sm" muted>{current ? '本次结果 · ' : ''}<RelativeTime at={r.at} /></Text>
       </Row>
       <Box gap="xs" minWidth={0}>
-        <Heading level={2}>{h.title}</Heading>
+        <Text weight="semibold">{h.title}</Text>
         <Text>{h.body}</Text>
       </Box>
       {mixed && <Callout tone="warning" icon="warning"><Text size="sm">检测期间线路切换，样本来自 {r.upstreams!.length} 个上游，结果不可靠。</Text></Callout>}
@@ -291,10 +286,10 @@ function Result({ r, s, current }: { r: RunRecord; s: State; current: boolean })
         <CodeView label="错误详情" code={r.note} wrap maxHeight="sm" />
       </Collapsible>}
       {(scored || r.verdict === 'insufficient') && <Grid columns={3} gap="sm">
-        <Stat label="匹配强度" value={r.strength ? STRENGTH[r.strength] : '—'} tone={r.strength ? STRENGTH_TONE[r.strength] : undefined}
+        <Stat tint={soft ? 'card' : 'muted'} label="匹配强度" value={r.strength ? STRENGTH[r.strength] : '—'} tone={r.strength ? STRENGTH_TONE[r.strength] : undefined}
           hint={r.probability !== null ? (r.probability * 100).toFixed(1) + '%' : '无概率'} />
-        <Stat label="有效样本" value={r.valid + ' / ' + r.total} hint={r.valid >= 3 ? '已齐' : '缺 ' + missing + ' 个'} />
-        <Stat label="最可能" value={r.topName ?? r.top ?? '—'} hint={r.targetRank ? '目标第 ' + r.targetRank + ' 位' : '目标未上榜'} />
+        <Stat tint={soft ? 'card' : 'muted'} label="有效样本" value={r.valid + ' / ' + r.total} hint={r.valid >= 3 ? '已齐' : '缺 ' + missing + ' 个'} />
+        <Stat tint={soft ? 'card' : 'muted'} label="目标排名" value={r.targetRank ? '第 ' + r.targetRank + ' 位' : '未上榜'} hint={'共 ' + r.candidates.length + ' 个候选'} />
       </Grid>}
       {r.note && r.verdict !== 'route_error' && <Text size="sm" muted>{r.note}</Text>}
       <Row gap="sm" wrap align="center">
@@ -339,10 +334,12 @@ function Check({ s }: { s: State }) {
   const last = s.records[0]
   return <Box gap="md" minWidth={0}>
     {s.job ? <Running job={s.job} /> : <TargetCard s={s} />}
-    {!s.job && (last ? <Result r={last} s={s} current />
-      : <Callout tone="accent" icon="lightbulb" title="还没有检测记录">
-        <Text size="sm">选好模型后点「开始检测」，完成时会发通知。</Text>
-      </Callout>)}
+    <Separator />
+    {!s.job && <Surface title="结论">
+      {last ? <Result r={last} s={s} current />
+        : <Text size="sm" muted>还没有检测记录。选好模型后点「开始检测」，完成时会发通知。</Text>}
+    </Surface>}
+    {!s.job && <Separator />}
     <BankCard s={s} />
   </Box>
 }
@@ -363,12 +360,25 @@ function Records({ s }: { s: State }) {
   }
   const baselineIds = new Set(Object.values(s.baselines))
   const chosen = s.records.find(r => r.id === read(picked)) ?? null
+  if (chosen) return <Box gap="md" minWidth={0}>
+    <Row justify="between" align="center" gap="sm">
+      <Button size="sm" variant="ghost" icon="collapse" onPress={() => set(picked, null)}>返回记录</Button>
+      <Text size="sm" muted truncate>{(chosen.route?.name ?? '未知') + ' · ' + chosen.model}</Text>
+    </Row>
+    <Result r={chosen} s={s} current={false} />
+  </Box>
+  const ICON: Record<Verdict, IconName> = { match: 'check', mismatch: 'warning', insufficient: 'info', route_error: 'error', cancelled: 'close' }
+  const when = (at: number) => {
+    const d = new Date(at)
+    const p = (n: number) => String(n).padStart(2, '0')
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes())
+  }
   return <Box gap="md" minWidth={0}>
     <Overview s={s} />
-    {groups.length > 1 && <Select label="模型与推理强度" value={g} options={groups.map(x => ({ value: x, label: x }))}
-      onChange={v => set(group, v)} />}
-    <Surface>
-      <Row justify="between" align="center"><Text weight="semibold">线路对比</Text><Text size="sm" muted>{g}</Text></Row>
+    <Separator />
+    <Surface title="线路对比" aside={groups.length > 1 ? undefined : <Text size="sm" muted>{g}</Text>}>
+      {groups.length > 1 && <Select label="模型与推理强度" labelHidden value={g} options={groups.map(x => ({ value: x, label: x }))}
+        onChange={v => set(group, v)} />}
       <Table label="线路对比"
         columns={[{ key: 'route', label: '线路' }, { key: 'n', label: '次数', align: 'end', width: 'xs' }, { key: 'top', label: '最可能', hideBelow: 'sm' }, { key: 'v', label: '结论' }]}
         rows={[...byRoute.entries()].map(([k, list]) => {
@@ -386,27 +396,24 @@ function Records({ s }: { s: State }) {
         return b ? <Text key={k} size="sm" muted>★ 基线：{b.route?.name ?? '未知'} · {new Date(b.at).toLocaleDateString()} · {b.valid}/3 样本{b.strength ? ' · 匹配强度' + STRENGTH[b.strength] : ''}</Text> : null
       })}
     </Surface>
-    <Surface>
-      <Row justify="between" align="center"><Text weight="semibold">全部记录</Text><Text size="sm" muted>点选查看详情</Text></Row>
-      <Table label="全部记录" maxHeight="md" selectionMode="single" selected={chosen ? [chosen.id] : []}
-        onSelectionChange={({ keys }) => set(picked, keys[0] ?? null)}
-        columns={[{ key: 'at', label: '时间', width: 'sm' }, { key: 'route', label: '线路' }, { key: 'v', label: '结论' }]}
-        rows={s.records.map(r => ({ key: r.id, cells: {
-          at: { type: 'relative', at: r.at, format: 'short' },
-          route: (baselineIds.has(r.id) ? '★ ' : '') + (r.route?.name ?? '未知'),
-          v: VERDICT[r.verdict].label + (r.verdict === 'mismatch' && r.top ? ' · ' + (r.topName ?? r.top) : '')
-        } }))} />
+    <Separator />
+    <Surface title={s.records.length + ' 条记录'} aside={<Text size="sm" muted>最新在前</Text>}>
+      <List label="全部记录">
+        {s.records.map(r => {
+          const top = r.topName ?? r.top
+          const detail = [
+            r.verdict === 'route_error' ? '请求失败' : top ? '最可能 ' + top : '未评分',
+            r.strength ? '强度' + STRENGTH[r.strength] : '',
+            r.model + ' · ' + r.effort,
+            when(r.at)
+          ].filter(Boolean).join(' · ')
+          return <ListItem key={r.id} icon={ICON[r.verdict]}
+            title={(baselineIds.has(r.id) ? '★ ' : '') + (r.route?.name ?? '未知线路') + ' · ' + VERDICT[r.verdict].label}
+            description={detail} onPress={() => set(picked, r.id)} />
+        })}
+      </List>
     </Surface>
-    {chosen && <Result r={chosen} s={s} current={false} />}
   </Box>
-}
-
-function status(s: State): [string, Tone] {
-  if (s.job) return ['检测中', 'accent']
-  if (!selection(s).ready) return ['线路未就绪', 'warning']
-  const last = s.records[0]
-  if (!last) return ['就绪', 'success']
-  return [VERDICT[last.verdict].label, VERDICT[last.verdict].tone]
 }
 
 export default function Panel() {
@@ -415,20 +422,23 @@ export default function Panel() {
   const note = read(notice)
   if (!s) return error
     ? <EmptyState icon="error" title="无法读取检测状态" description={error}><Button icon="refresh" onPress={refresh}>重新加载</Button></EmptyState>
-    : <Box gap="md"><Heading level={1}>模型指纹</Heading><Skeleton shape="block" label="正在读取线路" /><Skeleton lines={4} /><Skeleton shape="block" /></Box>
-  const [label, tone] = status(s)
-  return <Box gap="md" minWidth={0}>
+    : <Box gap="sm"><Heading level={3}>模型指纹</Heading><Skeleton shape="block" label="正在读取线路" /><Skeleton lines={4} /></Box>
+  const current = read(tab) === 'records' ? 'records' : 'check'
+  const views = [{ value: 'check', label: '检测' }, { value: 'records', label: s.records.length ? '记录 ' + s.records.length : '记录' }]
+  return <Box gap="sm" minWidth={0}>
     <Row justify="between" align="center" gap="sm">
-      <Row align="center" gap="sm"><Heading level={1}>模型指纹</Heading><Badge tone={tone}>{label}</Badge></Row>
+      <Heading level={3}>模型指纹</Heading>
       <IconButton icon="refresh" label="重新读取线路" size="sm" variant="ghost" disabled={!!read(busy)} onPress={refresh} />
     </Row>
+    <Grid columns={2} gap="xs">
+      {views.map(v => <Stack key={v.value} align="stretch">
+        <Button size="sm" variant={current === v.value ? 'solid' : 'ghost'} onPress={() => { set(tab, v.value); set(picked, null) }}>{v.label}</Button>
+      </Stack>)}
+    </Grid>
     {error && <Callout tone="danger" icon="error"><Text size="sm">{error}</Text></Callout>}
     {note && <Callout tone="success" icon="check"><Text size="sm">{note}</Text>
       <Button size="sm" variant="ghost" onPress={() => set(notice, null)}>知道了</Button></Callout>}
-    <Tabs label="模型指纹视图" value={read(tab)} onChange={v => set(tab, v)}>
-      <Tab value="check" icon="gauge" label="检测" />
-      <Tab value="records" icon="file-text" label={s.records.length ? '记录 ' + s.records.length : '记录'} />
-    </Tabs>
-    {read(tab) === 'records' ? <Records s={s} /> : <Check s={s} />}
+    <Separator />
+    {current === 'records' ? <Records s={s} /> : <Check s={s} />}
   </Box>
 }

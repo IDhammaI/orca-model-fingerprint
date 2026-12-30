@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "model-fingerprint",
   "name": "模型指纹",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "license": "MIT",
   "description": "通过 CC Switch 当前的 Codex 线路发送数字探针，在后台检测实际回答的模型是否与请求的模型相符。",
   "engines": { "orca": ">=1.4.308" },
