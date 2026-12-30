@@ -296,7 +296,7 @@ function Result({ r, s, current }: { r: RunRecord; s: State; current: boolean })
       <Table label="候选排名" maxHeight="sm"
         columns={[{ key: 'rank', label: '#', width: 'xs' }, { key: 'name', label: '模型' }, { key: 'score', label: '得分', align: 'end', width: 'xs' }]}
         rows={r.candidates.map((c, i) => ({ key: c.model + i, cells: {
-          rank: i + 1, name: c.name + (c.model.toLowerCase() === r.model.toLowerCase() ? '（目标）' : ''),
+          rank: i + 1, name: c.name + (r.targetRank === i + 1 ? '（目标）' : ''),
           score: c.probability !== null ? (c.probability * 100).toFixed(1) + '%' : c.score.toFixed(3)
         } }))} />
       <Text size="sm" muted>排名只在参考库收录的模型里比较，不能作为身份证明。</Text>

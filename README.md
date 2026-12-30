@@ -37,7 +37,7 @@
 在运行 Orca 的 Windows 电脑上执行。从 Orca 启动的 PowerShell 会提供 `ORCA_CLI_COMMAND`，普通终端可使用已安装的 `orca` 命令。
 
 ```powershell
-& $env:ORCA_CLI_COMMAND plugin install IDhammaI/orca-model-fingerprint@v0.2.0 --environment local --json
+& $env:ORCA_CLI_COMMAND plugin install IDhammaI/orca-model-fingerprint@v0.2.1 --environment local --json
 ```
 
 首次安装会返回 `approval_required`，此时尚未安装。阅读[权限和边界](#权限和边界)，核对发布者、版本、来源和授权清单，信任后再执行 Orca 返回的带审批指纹的命令。安装后在右侧栏打开「模型指纹」。

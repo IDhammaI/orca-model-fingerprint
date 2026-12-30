@@ -20,7 +20,22 @@ function fail(message: string, code = 'conflict'): never {
 }
 
 export function bare(model: string): string {
-  return model.toLowerCase().trim().replace(/^.*\//, '').replace(/-\d{4}-\d{2}-\d{2}$/, '')
+  return model.toLowerCase().trim().replace(/^.*\//, '')
+    .replace(/[-_.]?(\d{4}-\d{2}-\d{2}|\d{8})$/, '').replace(/-latest$/, '')
+    .replace(/[\s._]+/g, '-')
+}
+
+/** 名称不同写法视为同一模型：claude-opus-5-5、claude-opus-5.5、Claude Opus 5.5。 */
+export function sameModel(model: string, ...names: (string | null | undefined)[]): boolean {
+  const want = bare(model)
+  return names.some(n => !!n && bare(n) === want)
+}
+
+/** 旧版本按严格名称比对，可能把同一模型的不同写法判成不符；读取时纠正。 */
+function fixRecord(r: RunRecord): RunRecord {
+  if (r.verdict !== 'mismatch' || !sameModel(r.model, r.top, r.topName)) return r
+  const rank = r.candidates.findIndex(c => sameModel(r.model, c.model, c.name))
+  return { ...r, verdict: 'match', targetRank: rank >= 0 ? rank + 1 : 1, note: null }
 }
 
 export function strengthOf(probability: number | null, results: Analysis['results']): Strength | null {
@@ -40,7 +55,7 @@ export function judge(model: string, analysis: Analysis | null, samples: Sample[
   }
   if (analysis && analysis.results.length) {
     result.candidates = analysis.results.slice(0, 8).map(r => ({ model: r.model, name: r.display_name, score: r.score, probability: r.probability }))
-    const rank = analysis.results.findIndex(r => bare(r.model) === bare(model))
+    const rank = analysis.results.findIndex(r => sameModel(model, r.model, r.display_name))
     result.targetRank = rank >= 0 ? rank + 1 : null
     result.top = analysis.prediction || analysis.results[0].model
     result.topName = analysis.prediction_name || analysis.results[0].display_name
@@ -69,7 +84,7 @@ export function judge(model: string, analysis: Analysis | null, samples: Sample[
   }
   result.probability = analysis.probability
   result.strength = strengthOf(analysis.probability, analysis.results)
-  result.verdict = result.top && bare(result.top) === bare(model) ? 'match' : 'mismatch'
+  result.verdict = sameModel(model, result.top, result.topName) ? 'match' : 'mismatch'
   if (result.verdict === 'mismatch' && result.targetRank === null)
     result.note = '参考库没有收录「' + model + '」，这里给出的是库内最接近的模型。'
   return result
@@ -106,7 +121,7 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   async function records(): Promise<RunRecord[]> {
     const v = await orca.storage.get('records')
-    return Array.isArray(v) ? (v as unknown as RunRecord[]) : []
+    return Array.isArray(v) ? (v as unknown as RunRecord[]).map(fixRecord) : []
   }
   async function baselines(): Promise<Record<string, string>> {
     const v = await orca.storage.get('baselines')
